@@ -68,7 +68,7 @@
         }
       }
 
-      /* Count-down center blur: ONLY blur underneath using backdrop-filter */
+      /* Center countdown blur (reduced on mobile via media query) */
       .center-blur {
         backdrop-filter: blur(10px) saturate(120%);
         -webkit-backdrop-filter: blur(10px) saturate(120%);
@@ -76,22 +76,15 @@
         border: 1px solid rgba(255, 255, 255, 0.35);
       }
 
-      /* Small badge for most-predicted date */
-      .badge {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        padding: 2px 8px;
-        border-radius: 9999px;
-        font-size: 10px;
-        font-weight: 700;
-        background: rgba(16, 185, 129, 0.14);
-        color: #065f46;
-        border: 1px solid rgba(16, 185, 129, 0.35);
-      }
-
       .tw-handle {
         color: #1d9bf0;
+      }
+
+      @media (max-width: 480px) {
+        .center-blur {
+          backdrop-filter: blur(6px) saturate(120%);
+          -webkit-backdrop-filter: blur(6px) saturate(120%);
+        }
       }
     </style>
   </head>
@@ -101,7 +94,7 @@
 
     <!-- Center countdown panel (blur only beneath it) -->
     <main
-      class="center-blur fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 glass rounded-2xl shadow-2xl p-4 md:p-8 w-[90vw] max-w-xl text-center text-slate-900"
+      class="center-blur fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 glass rounded-2xl shadow-2xl p-4 md:p-8 w-[86vw] max-w-sm md:max-w-xl text-center text-slate-900"
     >
       <h1 class="text-xl md:text-3xl font-extrabold tracking-tight">
         WEN BOUNDLESS MAINNET
@@ -150,9 +143,9 @@
         <p id="formMsg" class="text-xs text-red-700 font-semibold hidden"></p>
       </form>
 
-      <!-- Tiny legend & demo controls (dev only) -->
+      <!-- Tiny legend -->
       <div class="mt-3 text-[11px] opacity-80">
-        Only one prediction per handle. Please don't use someone else's handle.
+        Only one prediction per handle. Please do not use someone else's handle.
       </div>
 
       <!-- Admin toggle (optional): add ?admin=1 to URL to reveal) -->
@@ -181,17 +174,14 @@
       </div>
     </main>
 
+    <!-- Supabase JS -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
       // ---------------- Supabase Setup ----------------
-      // 1) Create a project at app.supabase.com
-      // 2) Add a table using the SQL provided in the chat message
-      // 3) Paste your URL and anon key below
-      const SUPABASE_URL = "https://ijcoubmeptzopxoyyion.supabase.co";
-      const SUPABASE_ANON_KEY =
+      const SUPABASE_URL =
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqY291Ym1lcHR6b3B4b3l5aW9uIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTcyODI0MzQsImV4cCI6MjA3Mjg1ODQzNH0.3qijV91XIB03bhme8706MLCIjVbTRp8MgfGA6iAg0Wc";
+      const SUPABASE_ANON_KEY = "YOUR_ANON_KEY";
       const PREDICTIONS_TABLE = "predictions";
-
       const supabase = window.supabase?.createClient?.(
         SUPABASE_URL,
         SUPABASE_ANON_KEY
@@ -201,10 +191,9 @@
       const MIN_DATE = "2025-09-07";
       const MAX_DATE = "2025-10-21";
       const MAX_FLOATING = 120; // cap shown predictions
+      // Official date is stored in Supabase (settings table), visible to everyone.
 
-      // Official date is now stored in Supabase (settings table), visible to everyone.
-
-      // Official date fetch/save via Supabase settings table (no localStorage)
+      // ---------------- Official Date via settings table ----------------
       let officialISO = null; // cached
 
       async function fetchOfficialDate() {
@@ -224,8 +213,9 @@
       // ---------------- Countdown ----------------
       const countdownEl = document.getElementById("countdown");
       const officialDateText = document.getElementById("officialDateText");
+
       function tickCountdown() {
-        const iso = getOfficialDate();
+        const iso = officialISO;
         if (!iso) {
           countdownEl.textContent = "00 : 00 : 00 : 00";
           officialDateText.textContent = "Official date not set yet";
@@ -245,32 +235,22 @@
           "MMM D, YYYY"
         )}`;
       }
+
       setInterval(tickCountdown, 1000);
       tickCountdown();
 
-      // Load official date on start
-      (async () => {
-        officialISO = await fetchOfficialDate();
-        tickCountdown();
-      })();
-
-      // Realtime: auto-refresh when settings row changes
-      // Poll the official date every 10s (no Realtime)
-      async function pollOfficial() {
-        const iso = await fetchOfficialDate();
-        if (iso !== officialISO) {
-          officialISO = iso;
-          tickCountdown();
-        }
-      }
-      setInterval(pollOfficial, 10000);
-
-      // Admin save/clear
+      // Admin save via Edge Function (secured)
       const saveBtn = document.getElementById("saveOfficial");
       const clearBtn = document.getElementById("clearOfficial");
       const officialInput = document.getElementById("officialDateInput");
+      const params = new URLSearchParams(location.search);
+      const isAdmin = params.get("admin") === "1";
+      if (isAdmin)
+        document.getElementById("adminPanel").classList.remove("hidden");
+
       const FUNC_URL =
         "https://ijcoubmeptzopxoyyion.supabase.co/functions/v1/set-official-date";
+      const ADMIN_BEARER = "Demilade2003!";
 
       if (saveBtn) {
         officialInput.min = MIN_DATE;
@@ -283,11 +263,14 @@
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                Authorization: "Demilade2003!",
+                Authorization: `Bearer ${ADMIN_BEARER}`,
               },
               body: JSON.stringify({ iso: officialInput.value }),
             });
-            if (!res.ok) throw new Error("Failed");
+            if (!res.ok) throw new Error("Failed to set official date");
+            // Refresh now
+            officialISO = await fetchOfficialDate();
+            tickCountdown();
           } catch (err) {
             console.error(err);
             alert("Could not set official date");
@@ -300,17 +283,29 @@
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                Authorization: "Demilade2003!",
+                Authorization: `Bearer ${ADMIN_BEARER}`,
               },
               body: JSON.stringify({ iso: null }),
             });
-            if (!res.ok) throw new Error("Failed");
+            if (!res.ok) throw new Error("Failed to clear date");
+            officialISO = await fetchOfficialDate();
+            tickCountdown();
           } catch (err) {
             console.error(err);
             alert("Could not clear official date");
           }
         });
       }
+
+      // Poll the official date every 10s (no Realtime)
+      async function pollOfficial() {
+        const iso = await fetchOfficialDate();
+        if (iso !== officialISO) {
+          officialISO = iso;
+          tickCountdown();
+        }
+      }
+      setInterval(pollOfficial, 10000);
 
       // ---------------- Predictions: Supabase helpers ----------------
       async function fetchAll() {
@@ -357,15 +352,6 @@
       const msg = document.getElementById("formMsg");
       const layer = document.getElementById("float-layer");
 
-      // Lightweight change detection to avoid re-render flicker
-      let _lastPredHash = "";
-      function hashArr(arr) {
-        return arr
-          .map((x) => x.hKey + x.date)
-          .sort()
-          .join("|");
-      }
-
       function showError(t) {
         msg.textContent = t;
         msg.classList.remove("hidden");
@@ -390,24 +376,38 @@
         return Math.random() * (max - min) + min;
       }
 
-      async function renderFloating() {
+      // Lightweight change detection to avoid re-render flicker
+      let _lastPredHash = "";
+      function hashArr(arr) {
+        return arr
+          .map((x) => x.hKey + x.date)
+          .sort()
+          .join("|");
+      }
+
+      async function renderFloating(force = false) {
         const all = await fetchAll();
         const h = hashArr(all);
-        if (h === _lastPredHash) return;
+        if (!force && h === _lastPredHash) return;
         _lastPredHash = h;
+
         layer.innerHTML = "";
         if (!all.length) return;
+
         const top = mostPredictedDate(all);
         const shuffled = [...all]
           .sort(() => Math.random() - 0.5)
           .slice(0, MAX_FLOATING);
         const frag = document.createDocumentFragment();
+
         shuffled.forEach((item) => {
           const card = document.createElement("a");
           card.href = item.profileUrl;
           card.target = "_blank";
           card.rel = "noopener noreferrer";
           card.className = "float-card";
+
+          // Random path variables
           card.style.setProperty("--x0", `${randomIn(5, 90)}vw`);
           card.style.setProperty("--y0", `${randomIn(5, 90)}vh`);
           card.style.setProperty("--x1", `${randomIn(5, 90)}vw`);
@@ -459,28 +459,19 @@
             right.appendChild(star);
           }
 
-          const fragInner = [
-            img,
-            (function () {
-              const d = document.createElement("div");
-              d.appendChild(dateEl);
-              d.appendChild(handleEl);
-              d.className = "flex-1";
-              return d;
-            })(),
-            right,
-          ];
-          fragInner.forEach((el) => inner.appendChild(el));
+          textWrap.appendChild(dateEl);
+          textWrap.appendChild(handleEl);
+          inner.appendChild(img);
+          inner.appendChild(textWrap);
+          inner.appendChild(right);
           card.appendChild(inner);
           frag.appendChild(card);
         });
+
         layer.appendChild(frag);
       }
 
-      // Initial load
-      renderFloating();
-
-      // Realtime updates: reflect new inserts instantly
+      // Initial render + polling (no Realtime)
       async function pollPredictions() {
         await renderFloating();
       }
@@ -511,9 +502,9 @@
         try {
           await savePrediction({ handle, hKey, date, profileUrl, avatarUrl });
           form.reset();
-          renderFloating();
+          _lastPredHash = "";
+          await renderFloating(true); // immediate update for the submitter
         } catch (err) {
-          // Unique violation from Postgres: 23505 when hkey unique index blocks duplicates
           if (
             err &&
             (err.code === "23505" ||
