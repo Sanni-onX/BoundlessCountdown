@@ -178,9 +178,9 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
       // ---------------- Supabase Setup ----------------
-      const SUPABASE_URL =
+      const SUPABASE_URL = "https://ijcoubmeptzopxoyyion.supabase.co";
+      const SUPABASE_ANON_KEY =
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlqY291Ym1lcHR6b3B4b3l5aW9uIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTcyODI0MzQsImV4cCI6MjA3Mjg1ODQzNH0.3qijV91XIB03bhme8706MLCIjVbTRp8MgfGA6iAg0Wc";
-      const SUPABASE_ANON_KEY = "YOUR_ANON_KEY";
       const PREDICTIONS_TABLE = "predictions";
       const supabase = window.supabase?.createClient?.(
         SUPABASE_URL,
