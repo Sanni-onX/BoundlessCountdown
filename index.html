@@ -255,24 +255,15 @@
       })();
 
       // Realtime: auto-refresh when settings row changes
-      if (supabase) {
-        supabase
-          .channel("settings-realtime")
-          .on(
-            "postgres_changes",
-            {
-              event: "*",
-              schema: "public",
-              table: "settings",
-              filter: "key=eq.official_date",
-            },
-            async () => {
-              officialISO = await fetchOfficialDate();
-              tickCountdown();
-            }
-          )
-          .subscribe();
+      // Poll the official date every 10s (no Realtime)
+      async function pollOfficial() {
+        const iso = await fetchOfficialDate();
+        if (iso !== officialISO) {
+          officialISO = iso;
+          tickCountdown();
+        }
       }
+      setInterval(pollOfficial, 10000);
 
       // Admin save/clear
       const saveBtn = document.getElementById("saveOfficial");
@@ -292,7 +283,7 @@
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                Authorization: "Bearer YOUR_ADMIN_TOKEN",
+                Authorization: "Demilade2003!",
               },
               body: JSON.stringify({ iso: officialInput.value }),
             });
@@ -309,7 +300,7 @@
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                Authorization: "Bearer YOUR_ADMIN_TOKEN",
+                Authorization: "Demilade2003!",
               },
               body: JSON.stringify({ iso: null }),
             });
@@ -366,6 +357,15 @@
       const msg = document.getElementById("formMsg");
       const layer = document.getElementById("float-layer");
 
+      // Lightweight change detection to avoid re-render flicker
+      let _lastPredHash = "";
+      function hashArr(arr) {
+        return arr
+          .map((x) => x.hKey + x.date)
+          .sort()
+          .join("|");
+      }
+
       function showError(t) {
         msg.textContent = t;
         msg.classList.remove("hidden");
@@ -392,6 +392,9 @@
 
       async function renderFloating() {
         const all = await fetchAll();
+        const h = hashArr(all);
+        if (h === _lastPredHash) return;
+        _lastPredHash = h;
         layer.innerHTML = "";
         if (!all.length) return;
         const top = mostPredictedDate(all);
@@ -478,16 +481,11 @@
       renderFloating();
 
       // Realtime updates: reflect new inserts instantly
-      if (supabase) {
-        supabase
-          .channel("predictions-realtime")
-          .on(
-            "postgres_changes",
-            { event: "INSERT", schema: "public", table: PREDICTIONS_TABLE },
-            () => renderFloating()
-          )
-          .subscribe();
+      async function pollPredictions() {
+        await renderFloating();
       }
+      pollPredictions();
+      setInterval(pollPredictions, 20000);
 
       // ---------------- Form submit -> insert row ----------------
       form.addEventListener("submit", async (e) => {
